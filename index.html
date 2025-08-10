@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lunch Randomizer — Expanded v2</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#10b981;--muted:#94a3b8;color-scheme:dark}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;margin:0;min-height:100vh;background:linear-gradient(180deg,#071023 0%, #071827 50%, #041021 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:28px}
+    .app{width:960px;max-width:96vw;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));border-radius:14px;padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.7)}
+    header{display:flex;align-items:center;gap:14px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 12px;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border-radius:10px;padding:14px}
+    details{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;margin-bottom:8px}
+    summary{cursor:pointer;font-weight:700;font-size:14px;outline:none}
+    ul{list-style:none;padding:8px 0 0;margin:0;display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto}
+    li.tag{background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:999px;font-size:13px}
+    .actions{display:flex;gap:8px;margin-top:8px}
+    button{border:0;padding:10px 12px;border-radius:10px;background:#0a1220;color:inherit;cursor:pointer;font-weight:600}
+    button.primary{background:linear-gradient(90deg,var(--accent),#06a57a);color:#04201b}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04)}
+    .preview{display:flex;flex-direction:column;gap:10px}
+    .combo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .pill{background:rgba(255,255,255,0.02);padding:8px 10px;border-radius:999px}
+    canvas{width:100%;height:360px;border-radius:8px;background:linear-gradient(180deg,#e8f1ff06,#8fb6ff03)}
+    .meta{display:flex;gap:10px;align-items:center;justify-content:space-between}
+    .meta .small{color:var(--muted);font-size:13px}
+    .footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="app" role="main">
+    <header>
+      <div style="width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#0ea5a3,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800">LR</div>
+      <div>
+        <h1>Lunch Randomizer — Expanded v2</h1>
+        <p class="lead">~30 items per category. Lists are collapsible. Click <strong>Generate</strong> to combine one item from each category and see a simple AI-like preview.</p>
+      </div>
+    </header>
+
+    <section class="grid" aria-label="Lunch randomizer">
+      <div class="panel controls">
+        <details open>
+          <summary>Protein</summary>
+          <ul id="proteins"></ul>
+        </details>
+
+        <details>
+          <summary>Carbs</summary>
+          <ul id="carbs"></ul>
+        </details>
+
+        <details>
+          <summary>Condiments</summary>
+          <ul id="conds"></ul>
+        </details>
+
+        <details>
+          <summary>Vegetables</summary>
+          <ul id="vegs"></ul>
+        </details>
+
+        <div class="actions">
+          <button id="generate" class="primary" aria-label="Generate lunch">Generate</button>
+          <button id="surprise" class="ghost" aria-label="Shuffle lists">Shuffle Lists</button>
+          <button id="download" class="ghost" aria-label="Download image">Download Image</button>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+          <label style="font-size:13px;color:var(--muted);">Seed:</label>
+          <input id="seed" type="text" placeholder="optional seed for reproducibility" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit" />
+        </div>
+
+        <div class="footer">Tip: press <strong>Space</strong> to generate again quickly.</div>
+      </div>
+
+      <div class="panel preview">
+        <div class="meta">
+          <div>
+            <div class="small">Current lunch</div>
+            <div class="combo" id="comboList" aria-live="polite"></div>
+          </div>
+          <div class="small">Made with an on-device generator — art is illustrative.</div>
+        </div>
+
+        <canvas id="canvas" width="900" height="540" role="img" aria-label="AI-generated preview image"></canvas>
+
+        <div>
+          <label class="small" style="display:block;margin-bottom:6px">History (click to re-preview)</label>
+          <div id="history" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DATA = {
+      proteins: [
+        {name: 'Chicken breast', emoji: '🍗'}, {name: 'Tofu', emoji: '🥡'}, {name: 'Salmon', emoji: '🐟'}, {name: 'Eggs', emoji: '🥚'}, {name: 'Beef strips', emoji: '🥩'}, {name: 'Chickpeas', emoji: '🧆'}, {name: 'Tempeh', emoji: '🍛'}, {name: 'Turkey', emoji: '🦃'}, {name: 'Pork loin', emoji: '🍖'}, {name: 'Lamb', emoji: '🐑'}, {name: 'Tuna', emoji: '🐠'}, {name: 'Seitan', emoji: '🥢'}, {name: 'Duck', emoji: '🦆'}, {name: 'Shrimp', emoji: '🦐'}, {name: 'Crab', emoji: '🦀'}, {name: 'Lobster', emoji: '🦞'}, {name: 'Venison', emoji: '🦌'}, {name: 'Goat', emoji: '🐐'}, {name: 'Sardines', emoji: '🐟'}, {name: 'Anchovies', emoji: '🐟'}, {name: 'Mussels', emoji: '🦪'}, {name: 'Clams', emoji: '🦪'}, {name: 'Oysters', emoji: '🦪'}, {name: 'Quail eggs', emoji: '🥚'}, {name: 'Halibut', emoji: '🐟'}, {name: 'Cod', emoji: '🐟'}, {name: 'Mackerel', emoji: '🐟'}, {name: 'Scallops', emoji: '🦪'}, {name: 'Octopus', emoji: '🐙'}, {name: 'Tilapia', emoji: '🐟'}
+      ],
+      carbs: [
+        {name: 'Rice', emoji: '🍚'}, {name: 'Pasta', emoji: '🍝'}, {name: 'Bread', emoji: '🍞'}, {name: 'Quinoa', emoji: '🥣'}, {name: 'Potatoes', emoji: '🥔'}, {name: 'Sweet potatoes', emoji: '🍠'}, {name: 'Couscous', emoji: '🥗'}, {name: 'Noodles', emoji: '🍜'}, {name: 'Udon', emoji: '🍜'}, {name: 'Soba', emoji: '🍜'}, {name: 'Bagel', emoji: '🥯'}, {name: 'Tortilla', emoji: '🌮'}, {name: 'Pita', emoji: '🫓'}, {name: 'Bulgur', emoji: '🥣'}, {name: 'Farro', emoji: '🥣'}, {name: 'Barley', emoji: '🌾'}, {name: 'Rye bread', emoji: '🍞'}, {name: 'Polenta', emoji: '🌽'}, {name: 'Millet', emoji: '🌾'}, {name: 'Basmati rice', emoji: '🍚'}, {name: 'Jasmine rice', emoji: '🍚'}, {name: 'Brown rice', emoji: '🍚'}, {name: 'Wild rice', emoji: '🍚'}, {name: 'Rice noodles', emoji: '🍜'}, {name: 'Lentil pasta', emoji: '🍝'}, {name: 'Gnocchi', emoji: '🥟'}, {name: 'Macaroni', emoji: '🍝'}, {name: 'Spaghetti', emoji: '🍝'}, {name: 'Focaccia', emoji: '🍞'}, {name: 'Ciabatta', emoji: '🍞'}
+      ],
+      condiments: [
+        {name: 'Soy sauce', emoji: '🍯'}, {name: 'Pesto', emoji: '🌿'}, {name: 'Hot sauce', emoji: '🌶️'}, {name: 'Mayonnaise', emoji: '🥫'}, {name: 'Lemon dressing', emoji: '🍋'}, {name: 'Ketchup', emoji: '🍅'}, {name: 'Mustard', emoji: '🌭'}, {name: 'BBQ sauce', emoji: '🍖'}, {name: 'Vinaigrette', emoji: '🥗'}, {name: 'Tartar sauce', emoji: '🥫'}, {name: 'Aioli', emoji: '🧄'}, {name: 'Salsa', emoji: '🌮'}, {name: 'Hummus', emoji: '🧆'}, {name: 'Tahini', emoji: '🥄'}, {name: 'Ranch', emoji: '🥛'}, {name: 'Blue cheese dressing', emoji: '🧀'}, {name: 'Honey mustard', emoji: '🍯'}, {name: 'Chimichurri', emoji: '🌿'}, {name: 'Teriyaki sauce', emoji: '🍯'}, {name: 'Gochujang', emoji: '🌶️'}, {name: 'Harissa', emoji: '🌶️'}, {name: 'Sour cream', emoji: '🥛'}, {name: 'Guacamole', emoji: '🥑'}, {name: 'Relish', emoji: '🥒'}, {name: 'Miso', emoji: '🍲'}, {name: 'Ponzu', emoji: '🍋'}, {name: 'Fish sauce', emoji: '🐟'}, {name: 'Chutney', emoji: '🥭'}, {name: 'Pico de gallo', emoji: '🌮'}, {name: 'Sriracha', emoji: '🌶️'}
+      ],
+      vegetables: [
+        {name: 'Lettuce', emoji: '🥬'}, {name: 'Tomato', emoji: '🍅'}, {name: 'Cucumber', emoji: '🥒'}, {name: 'Broccoli', emoji: '🥦'}, {name: 'Carrots', emoji: '🥕'}, {name: 'Spinach', emoji: '🥬'}, {name: 'Kale', emoji: '🥬'}, {name: 'Bell pepper', emoji: '🫑'}, {name: 'Onion', emoji: '🧅'}, {name: 'Garlic', emoji: '🧄'}, {name: 'Celery', emoji: '🥬'}, {name: 'Radish', emoji: '🌱'}, {name: 'Beetroot', emoji: '🫒'}, {name: 'Zucchini', emoji: '🥒'}, {name: 'Eggplant', emoji: '🍆'}, {name: 'Asparagus', emoji: '🌿'}, {name: 'Cauliflower', emoji: '🥦'}, {name: 'Brussels sprouts', emoji: '🥦'}, {name: 'Peas', emoji: '🟢'}, {name: 'Corn', emoji: '🌽'}, {name: 'Mushrooms', emoji: '🍄'}, {name: 'Sweetcorn', emoji: '🌽'}, {name: 'Green beans', emoji: '🟢'}, {name: 'Chili pepper', emoji: '🌶️'}, {name: 'Ginger', emoji: '🫚'}, {name: 'Leek', emoji: '🌿'}, {name: 'Parsnip', emoji: '🥕'}, {name: 'Turnip', emoji: '🥔'}, {name: 'Pumpkin', emoji: '🎃'}, {name: 'Butternut squash', emoji: '🎃'}
+      ]
+    };
+
+    // seeded RNG
+    function seedFromString(s){ if(!s) return Math.floor(Math.random()*1e9); let h=2166136261>>>0; for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; return h; }
+    function mulberry32(a){ return function(){ let t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } }
+
+    function pickRandom(arr, rng){ return arr[Math.floor(rng()*arr.length)]; }
+
+    // DOM
+    const proteinsEl = document.getElementById('proteins');
+    const carbsEl = document.getElementById('carbs');
+    const condsEl = document.getElementById('conds');
+    const vegsEl = document.getElementById('vegs');
+    const comboList = document.getElementById('comboList');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const historyEl = document.getElementById('history');
+
+    function renderLists(){ proteinsEl.innerHTML = DATA.proteins.map(i=>`<li class="tag">${i.emoji} ${i.name}</li>`).join(''); carbsEl.innerHTML = DATA.carbs.map(i=>`<li class="tag">${i.emoji} ${i.name}</li>`).join(''); condsEl.innerHTML = DATA.condiments.map(i=>`<li class="tag">${i.emoji} ${i.name}</li>`).join(''); vegsEl.innerHTML = DATA.vegetables.map(i=>`<li class="tag">${i.emoji} ${i.name}</li>`).join(''); }
+    renderLists();
+
+    const history = [];
+
+    function generate(seedInput){ const seed = seedFromString(seedInput || String(Date.now()+Math.random())); const rng = mulberry32(seed); const p = pickRandom(DATA.proteins, rng); const c = pickRandom(DATA.carbs, rng); const d = pickRandom(DATA.condiments, rng); const v = pickRandom(DATA.vegetables, rng); const combo = {p,c,d,v,seed}; history.unshift(combo); if(history.length>8) history.pop(); updateUI(combo); drawPreview(combo, rng); renderHistory(); }
+
+    function updateUI(combo){ comboList.innerHTML=''; ['p','c','d','v'].forEach(k=>{ const it = combo[k]; const el = document.createElement('div'); el.className='pill'; el.textContent = `${it.emoji} ${it.name}`; comboList.appendChild(el); }); }
+
+    function renderHistory(){ historyEl.innerHTML=''; history.forEach(combo=>{ const btn = document.createElement('button'); btn.className='ghost'; btn.style.padding='6px 8px'; btn.style.fontSize='13px'; btn.textContent = `${combo.p.emoji}${combo.c.emoji}${combo.v.emoji}`; btn.title = `${combo.p.name}, ${combo.c.name}, ${combo.d.name}, ${combo.v.name}`; btn.onclick = ()=>{ updateUI(combo); drawPreview(combo, mulberry32(combo.seed)); }; historyEl.appendChild(btn); }); }
+
+    // simple AI-like canvas drawing
+    function drawPreview(combo, rng){ ctx.clearRect(0,0,canvas.width,canvas.height); const bg = ctx.createLinearGradient(0,0,0,canvas.height); bg.addColorStop(0,'#081221'); bg.addColorStop(1,'#07121a'); ctx.fillStyle = bg; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      const cx = canvas.width/2, cy = canvas.height/2 + 20; const plateR = Math.min(canvas.width, canvas.height)/2.6;
+      ctx.beginPath(); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.ellipse(cx, cy, plateR+12, plateR*0.6, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.arc(cx, cy, plateR, 0, Math.PI*2); ctx.fill();
+
+      const positions = [ {x:cx - plateR*0.45, y:cy - plateR*0.15}, {x:cx + plateR*0.15, y:cy - plateR*0.35}, {x:cx - plateR*0.05, y:cy + plateR*0.1}, {x:cx + plateR*0.45, y:cy + plateR*0.2} ];
+      const items = [combo.p, combo.c, combo.d, combo.v];
+
+      items.forEach((it,i)=>{
+        const pos = positions[i];
+        const baseR = 60 + Math.floor(rng()*50);
+        for(let k=0;k<5;k++){
+          ctx.beginPath(); const jitter = (k*8) + rng()*30; ctx.ellipse(pos.x + (rng()-0.5)*jitter, pos.y + (rng()-0.5)*jitter, baseR - k*8, (baseR - k*8)*0.6, (rng()-0.5)*0.6, 0, Math.PI*2);
+          const r = Math.floor(80 + 30*i + k*6 + rng()*40);
+          const gcol = Math.floor(120 + 10*i + rng()*30);
+          const b = Math.floor(90 + 5*i + rng()*20);
+          ctx.fillStyle = `rgba(${r},${gcol},${b},${0.06 + 0.06*(5-k)})`;
+          ctx.fill();
+        }
+      });
+
+      // emoji icons
+      ctx.font = '48px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      items.forEach((it,i)=>{ const pos = positions[i]; ctx.fillText(it.emoji, pos.x, pos.y-6); });
+
+      // labels
+      ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.fillRect(14,14,320,62);
+      ctx.fillStyle='#e6eef6'; ctx.textAlign='left'; ctx.font='16px system-ui, Arial'; ctx.fillText(`${combo.p.name} · ${combo.c.name}`, 24, 36); ctx.fillText(`${combo.d.name} · ${combo.v.name}`, 24, 58);
+
+      ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.font='13px monospace'; ctx.fillText('lunch-randomizer', canvas.width-18, canvas.height-18);
+    }
+
+    // wiring
+    document.getElementById('generate').addEventListener('click', ()=>{ const seedInput = document.getElementById('seed').value.trim(); generate(seedInput); });
+    document.getElementById('surprise').addEventListener('click', ()=>{ for(const k in DATA) DATA[k].sort(()=>Math.random()-0.5); renderLists(); });
+    document.getElementById('download').addEventListener('click', ()=>{ const url = canvas.toDataURL('image/png'); const a = document.createElement('a'); a.href = url; a.download = 'lunch-preview.png'; a.click(); });
+    window.addEventListener('keydown', (e)=>{ if(e.code === 'Space'){ e.preventDefault(); document.getElementById('generate').click(); } });
+
+    // init
+    generate();
+  </script>
+</body>
+</html>
